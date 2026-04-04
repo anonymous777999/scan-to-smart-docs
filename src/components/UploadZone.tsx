@@ -1,0 +1,103 @@
+import { useCallback, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Upload, Camera, Image, FileStack } from "lucide-react";
+
+interface UploadZoneProps {
+  onFilesSelected: (files: File[]) => void;
+}
+
+const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
+  const [isDragging, setIsDragging] = useState(false);
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      setIsDragging(false);
+      const files = Array.from(e.dataTransfer.files).filter((f) =>
+        f.type.startsWith("image/")
+      );
+      if (files.length > 0) onFilesSelected(files);
+    },
+    [onFilesSelected]
+  );
+
+  const handleFileInput = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length > 0) onFilesSelected(files);
+    },
+    [onFilesSelected]
+  );
+
+  return (
+    <div className="w-full max-w-lg mx-auto">
+      <motion.div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={handleDrop}
+        animate={isDragging ? { scale: 1.02 } : { scale: 1 }}
+        className={`relative rounded-2xl border-2 border-dashed p-10 text-center transition-colors duration-200 cursor-pointer ${
+          isDragging
+            ? "border-primary bg-accent"
+            : "border-border hover:border-primary/50 hover:bg-accent/50"
+        }`}
+      >
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={handleFileInput}
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+        />
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={isDragging ? "dragging" : "idle"}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="flex flex-col items-center gap-4"
+          >
+            <div className="w-16 h-16 rounded-2xl bg-gradient-primary flex items-center justify-center shadow-elevated">
+              <Upload className="w-7 h-7 text-primary-foreground" />
+            </div>
+
+            <div>
+              <p className="text-lg font-semibold text-foreground">
+                {isDragging ? "Drop images here" : "Upload your images"}
+              </p>
+              <p className="text-sm text-muted-foreground mt-1">
+                Drag & drop or tap to browse • PNG, JPG, HEIC
+              </p>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </motion.div>
+
+      {/* Quick action buttons */}
+      <div className="flex gap-3 mt-4 justify-center">
+        <QuickAction icon={Camera} label="Camera" />
+        <QuickAction icon={Image} label="Gallery" />
+        <QuickAction icon={FileStack} label="Batch" />
+      </div>
+    </div>
+  );
+};
+
+const QuickAction = ({
+  icon: Icon,
+  label,
+}: {
+  icon: typeof Camera;
+  label: string;
+}) => (
+  <button className="flex flex-col items-center gap-1.5 px-5 py-3 rounded-xl bg-card shadow-soft hover:shadow-card transition-all duration-200 active:scale-95">
+    <Icon className="w-5 h-5 text-primary" />
+    <span className="text-xs font-medium text-muted-foreground">{label}</span>
+  </button>
+);
+
+export default UploadZone;
