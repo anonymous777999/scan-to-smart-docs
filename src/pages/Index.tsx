@@ -1,10 +1,12 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import AppHeader from "@/components/AppHeader";
 import UploadZone from "@/components/UploadZone";
 import ProcessingView from "@/components/ProcessingView";
 import ResultsView from "@/components/ResultsView";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 
 type AppState = "idle" | "processing" | "done";
 type ProcessingStage = "analyzing" | "extracting" | "formatting";
@@ -14,50 +16,87 @@ const Index = () => {
   const [fileName, setFileName] = useState("");
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState<ProcessingStage>("analyzing");
-
-  const simulateProcessing = useCallback(() => {
-    setState("processing");
-    setProgress(0);
-    setStage("analyzing");
-
-    const steps = [
-      { stage: "analyzing" as const, target: 35, delay: 800 },
-      { stage: "extracting" as const, target: 75, delay: 1200 },
-      { stage: "formatting" as const, target: 100, delay: 1000 },
-    ];
-
-    let totalDelay = 0;
-    steps.forEach(({ stage: s, target, delay }) => {
-      totalDelay += delay;
-      setTimeout(() => {
-        setStage(s);
-        setProgress(target);
-      }, totalDelay);
-    });
-
-    setTimeout(() => {
-      setState("done");
-      toast.success("Document converted successfully!");
-    }, totalDelay + 600);
-  }, []);
+  const [extractedData, setExtractedData] = useState<any>(null);
+  const { user } = useAuth();
 
   const handleFilesSelected = useCallback(
-    (files: File[]) => {
-      if (files.length === 0) return;
-      setFileName(files[0].name);
-      simulateProcessing();
+    async (files: File[]) => {
+      if (files.length === 0 || !user) return;
+
+      const file = files[0];
+      setFileName(file.name);
+      setState("processing");
+      setProgress(0);
+      setStage("analyzing");
+
+      try {
+        // Upload to storage
+        const filePath = `${user.id}/${Date.now()}_${file.name}`;
+        setProgress(15);
+
+        const { error: uploadError } = await supabase.storage
+          .from("uploads")
+          .upload(filePath, file);
+
+        if (uploadError) throw new Error("Upload failed: " + uploadError.message);
+
+        setProgress(30);
+        setStage("extracting");
+
+        // Create conversion record
+        const { data: conversion, error: convError } = await supabase
+          .from("conversions")
+          .insert({
+            user_id: user.id,
+            file_name: file.name,
+            file_path: filePath,
+            status: "pending",
+          })
+          .select()
+          .single();
+
+        if (convError) throw new Error("Failed to create conversion record");
+
+        setProgress(45);
+
+        // Call AI extraction
+        const { data: result, error: fnError } = await supabase.functions.invoke(
+          "extract-document",
+          {
+            body: { conversionId: conversion.id, filePath },
+          }
+        );
+
+        if (fnError) throw new Error(fnError.message || "Extraction failed");
+
+        setProgress(85);
+        setStage("formatting");
+
+        // Brief delay for animation
+        await new Promise((r) => setTimeout(r, 500));
+        setProgress(100);
+
+        setExtractedData(result.data);
+        setState("done");
+        toast.success("Document converted successfully!");
+      } catch (error: any) {
+        console.error("Processing error:", error);
+        toast.error(error.message || "Processing failed. Please try again.");
+        setState("idle");
+      }
     },
-    [simulateProcessing]
+    [user]
   );
 
   const handleReset = useCallback(() => {
     setState("idle");
     setProgress(0);
     setFileName("");
+    setExtractedData(null);
   }, []);
 
   const handleDownload = useCallback((type: string) => {
-    toast.info(`${type} download will be available once backend is connected.`);
+    toast.info(`${type} export coming soon — extracted data is ready!`);
   }, []);
 
   return (
@@ -74,7 +113,6 @@ const Index = () => {
               exit={{ opacity: 0, y: -20 }}
               className="w-full"
             >
-              {/* Hero text */}
               <div className="text-center mb-8 max-w-md mx-auto">
                 <h1 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight leading-tight">
                   Images to{" "}
@@ -89,7 +127,6 @@ const Index = () => {
 
               <UploadZone onFilesSelected={handleFilesSelected} />
 
-              {/* Trust badges */}
               <div className="flex items-center justify-center gap-6 mt-10 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary" />
@@ -129,6 +166,7 @@ const Index = () => {
             >
               <ResultsView
                 fileName={fileName}
+                extractedData={extractedData}
                 onDownloadExcel={() => handleDownload("Excel")}
                 onDownloadPdf={() => handleDownload("PDF")}
                 onShare={() => toast.info("Share feature coming soon!")}

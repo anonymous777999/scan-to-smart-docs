@@ -1,19 +1,58 @@
-import { Scan } from "lucide-react";
+import { Scan, LogOut, User } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
-const AppHeader = () => (
-  <header className="w-full px-4 py-4 flex items-center justify-between">
-    <div className="flex items-center gap-2.5">
-      <div className="w-9 h-9 rounded-xl bg-gradient-primary flex items-center justify-center shadow-soft">
-        <Scan className="w-5 h-5 text-primary-foreground" />
+const AppHeader = () => {
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate("/");
+  };
+
+  const initials = user?.user_metadata?.full_name
+    ? user.user_metadata.full_name
+        .split(" ")
+        .map((n: string) => n[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2)
+    : user?.email?.charAt(0).toUpperCase() || "?";
+
+  return (
+    <header className="w-full px-4 py-4 flex items-center justify-between">
+      <div className="flex items-center gap-2.5">
+        <div className="w-9 h-9 rounded-xl bg-gradient-primary flex items-center justify-center shadow-soft">
+          <Scan className="w-5 h-5 text-primary-foreground" />
+        </div>
+        <span className="text-lg font-bold text-foreground tracking-tight">DocScan AI</span>
       </div>
-      <span className="text-lg font-bold text-foreground tracking-tight">DocScan AI</span>
-    </div>
-    <div className="flex items-center gap-2">
-      <div className="w-8 h-8 rounded-full bg-secondary flex items-center justify-center">
-        <span className="text-xs font-semibold text-muted-foreground">?</span>
-      </div>
-    </div>
-  </header>
-);
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
+            {initials}
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem className="text-muted-foreground text-xs" disabled>
+            {user?.email}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={handleSignOut} className="gap-2 text-destructive">
+            <LogOut className="w-4 h-4" />
+            Sign out
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </header>
+  );
+};
 
 export default AppHeader;

@@ -1,16 +1,29 @@
 import { motion } from "framer-motion";
-import { FileSpreadsheet, FileText, Download, Share2, RotateCcw } from "lucide-react";
+import { FileSpreadsheet, FileText, Share2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface ResultsViewProps {
   fileName: string;
+  extractedData?: {
+    type?: string;
+    title?: string;
+    headers?: string[];
+    rows?: string[][];
+    raw_text?: string;
+    language?: string;
+    confidence?: number;
+  } | null;
   onDownloadExcel: () => void;
   onDownloadPdf: () => void;
   onShare: () => void;
   onReset: () => void;
 }
 
-const ResultsView = ({ fileName, onDownloadExcel, onDownloadPdf, onShare, onReset }: ResultsViewProps) => {
+const ResultsView = ({ fileName, extractedData, onDownloadExcel, onDownloadPdf, onShare, onReset }: ResultsViewProps) => {
+  const headers = extractedData?.headers || ["Column A", "Column B", "Column C"];
+  const rows = extractedData?.rows || [["Data 1", "Data 2", "Data 3"]];
+  const displayRows = rows.slice(0, 5);
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -30,7 +43,12 @@ const ResultsView = ({ fileName, onDownloadExcel, onDownloadPdf, onShare, onRese
           </svg>
         </motion.div>
         <h2 className="text-xl font-bold text-foreground">Conversion complete!</h2>
-        <p className="text-sm text-muted-foreground mt-1">{fileName}</p>
+        <p className="text-sm text-muted-foreground mt-1">{extractedData?.title || fileName}</p>
+        {extractedData?.confidence != null && (
+          <p className="text-xs text-muted-foreground mt-1">
+            Confidence: {Math.round(extractedData.confidence * 100)}% • {extractedData.language?.toUpperCase()} • {extractedData.type}
+          </p>
+        )}
       </div>
 
       {/* Preview card */}
@@ -38,24 +56,24 @@ const ResultsView = ({ fileName, onDownloadExcel, onDownloadPdf, onShare, onRese
         <div className="p-4 border-b border-border">
           <p className="text-sm font-semibold text-foreground">Extracted Data Preview</p>
         </div>
-        <div className="p-4 space-y-2">
-          {/* Mock table preview */}
-          <div className="rounded-lg bg-surface-sunken p-3 font-mono text-xs text-muted-foreground space-y-1.5">
-            <div className="grid grid-cols-3 gap-2">
-              <span className="font-semibold text-foreground">Column A</span>
-              <span className="font-semibold text-foreground">Column B</span>
-              <span className="font-semibold text-foreground">Column C</span>
+        <div className="p-4">
+          <div className="rounded-lg bg-surface-sunken p-3 font-mono text-xs text-muted-foreground space-y-1.5 overflow-x-auto">
+            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(headers.length, 5)}, minmax(0, 1fr))` }}>
+              {headers.slice(0, 5).map((h, i) => (
+                <span key={i} className="font-semibold text-foreground truncate">{h}</span>
+              ))}
             </div>
             <div className="h-px bg-border" />
-            <div className="grid grid-cols-3 gap-2">
-              <span>Data 1</span><span>Data 2</span><span>Data 3</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <span>Data 4</span><span>Data 5</span><span>Data 6</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2 opacity-50">
-              <span>…</span><span>…</span><span>…</span>
-            </div>
+            {displayRows.map((row, ri) => (
+              <div key={ri} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(headers.length, 5)}, minmax(0, 1fr))` }}>
+                {row.slice(0, 5).map((cell, ci) => (
+                  <span key={ci} className="truncate">{cell}</span>
+                ))}
+              </div>
+            ))}
+            {rows.length > 5 && (
+              <div className="text-center opacity-50">+{rows.length - 5} more rows</div>
+            )}
           </div>
         </div>
       </div>
