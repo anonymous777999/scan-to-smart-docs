@@ -42,13 +42,15 @@ serve(async (req) => {
       });
     }
 
-    const { conversionId, filePath } = await req.json();
+    const { conversionId, filePath, language } = await req.json();
     if (!conversionId || !filePath) {
       return new Response(JSON.stringify({ error: "Missing conversionId or filePath" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    const langHint = language && language !== "auto" ? ` The document is in ${language} language. Extract text in that language.` : "";
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseKey);
 

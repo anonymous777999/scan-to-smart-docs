@@ -104,6 +104,23 @@ const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
         </AnimatePresence>
       </motion.div>
 
+      {/* Language selector */}
+      <div className="mt-4 flex items-center justify-center gap-2">
+        <Globe className="w-4 h-4 text-muted-foreground" />
+        <Select value={language} onValueChange={setLanguage}>
+          <SelectTrigger className="w-52 h-9 text-sm">
+            <SelectValue placeholder="Select language" />
+          </SelectTrigger>
+          <SelectContent>
+            {SUPPORTED_LANGUAGES.map((lang) => (
+              <SelectItem key={lang.code} value={lang.code}>
+                {lang.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
       {/* Quick action buttons */}
       <div className="flex gap-3 mt-4 justify-center">
         <QuickAction icon={Camera} label="Camera" />
