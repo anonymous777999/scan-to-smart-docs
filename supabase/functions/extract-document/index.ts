@@ -90,13 +90,13 @@ serve(async (req) => {
         messages: [
           {
             role: "system",
-            content: `You are a document extraction AI. Analyze the image and extract ALL text, tables, forms, and structured data. Return a JSON object with:
+            content: `You are a document extraction AI. Analyze the image and extract ALL text, tables, forms, and structured data.${langHint} Return a JSON object with:
 - "type": one of "table", "invoice", "form", "receipt", "handwritten", "document"
 - "title": a short title describing the document
 - "headers": array of column headers (for tables) or field names
 - "rows": array of arrays with the data values (for tables) or array of objects with field:value pairs
 - "raw_text": the full extracted text
-- "language": detected language code (e.g. "en", "es", "fr")
+- "language": detected language code (e.g. "en", "hi", "mr")
 - "confidence": number 0-1 indicating extraction confidence
 Return ONLY valid JSON, no markdown.`,
           },
