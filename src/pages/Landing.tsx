@@ -114,10 +114,10 @@ const Landing = () => {
             <span className="text-base font-bold text-foreground tracking-tight">DocScan AI</span>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={() => navigate("/app")}>
+            <Button variant="ghost" size="sm" onClick={() => navigate("/auth")}>
               Log in
             </Button>
-            <Button size="sm" onClick={() => navigate("/app")}>
+            <Button size="sm" onClick={() => navigate("/auth")}>
               Try Free
             </Button>
           </div>
