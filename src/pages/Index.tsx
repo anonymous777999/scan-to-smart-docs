@@ -5,6 +5,7 @@ import UploadZone from "@/components/UploadZone";
 import ProcessingView from "@/components/ProcessingView";
 import ResultsView from "@/components/ResultsView";
 import { toast } from "sonner";
+import { downloadExcel, downloadPdf } from "@/lib/exportUtils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -95,9 +96,25 @@ const Index = () => {
     setExtractedData(null);
   }, []);
 
-  const handleDownload = useCallback((type: string) => {
-    toast.info(`${type} export coming soon — extracted data is ready!`);
-  }, []);
+  const handleDownloadExcel = useCallback(() => {
+    if (!extractedData) return;
+    try {
+      downloadExcel(extractedData, fileName);
+      toast.success("Excel file downloaded!");
+    } catch {
+      toast.error("Failed to generate Excel file");
+    }
+  }, [extractedData, fileName]);
+
+  const handleDownloadPdf = useCallback(() => {
+    if (!extractedData) return;
+    try {
+      downloadPdf(extractedData, fileName);
+      toast.success("PDF file downloaded!");
+    } catch {
+      toast.error("Failed to generate PDF file");
+    }
+  }, [extractedData, fileName]);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -167,8 +184,8 @@ const Index = () => {
               <ResultsView
                 fileName={fileName}
                 extractedData={extractedData}
-                onDownloadExcel={() => handleDownload("Excel")}
-                onDownloadPdf={() => handleDownload("PDF")}
+                onDownloadExcel={handleDownloadExcel}
+                onDownloadPdf={handleDownloadPdf}
                 onShare={() => toast.info("Share feature coming soon!")}
                 onReset={handleReset}
               />
