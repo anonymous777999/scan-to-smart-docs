@@ -34,6 +34,7 @@ interface UploadZoneProps {
 
 const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
   const [isDragging, setIsDragging] = useState(false);
+  const [language, setLanguage] = useState("auto");
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -42,17 +43,17 @@ const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
       const files = Array.from(e.dataTransfer.files).filter((f) =>
         f.type.startsWith("image/")
       );
-      if (files.length > 0) onFilesSelected(files);
+      if (files.length > 0) onFilesSelected(files, language);
     },
-    [onFilesSelected]
+    [onFilesSelected, language]
   );
 
   const handleFileInput = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const files = Array.from(e.target.files || []);
-      if (files.length > 0) onFilesSelected(files);
+      if (files.length > 0) onFilesSelected(files, language);
     },
-    [onFilesSelected]
+    [onFilesSelected, language]
   );
 
   return (
