@@ -1,13 +1,40 @@
 import { useCallback, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, Camera, Image, FileStack } from "lucide-react";
+import { Upload, Camera, Image, FileStack, Globe } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+export const SUPPORTED_LANGUAGES = [
+  { code: "auto", label: "Auto-detect" },
+  { code: "en", label: "English" },
+  { code: "hi", label: "हिन्दी (Hindi)" },
+  { code: "mr", label: "मराठी (Marathi)" },
+  { code: "ta", label: "தமிழ் (Tamil)" },
+  { code: "te", label: "తెలుగు (Telugu)" },
+  { code: "bn", label: "বাংলা (Bengali)" },
+  { code: "gu", label: "ગુજરાતી (Gujarati)" },
+  { code: "kn", label: "ಕನ್ನಡ (Kannada)" },
+  { code: "ml", label: "മലയാളം (Malayalam)" },
+  { code: "pa", label: "ਪੰਜਾਬੀ (Punjabi)" },
+  { code: "ur", label: "اردو (Urdu)" },
+  { code: "es", label: "Español (Spanish)" },
+  { code: "fr", label: "Français (French)" },
+  { code: "de", label: "Deutsch (German)" },
+  { code: "ar", label: "العربية (Arabic)" },
+] as const;
 
 interface UploadZoneProps {
-  onFilesSelected: (files: File[]) => void;
+  onFilesSelected: (files: File[], language: string) => void;
 }
 
 const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
   const [isDragging, setIsDragging] = useState(false);
+  const [language, setLanguage] = useState("auto");
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -16,17 +43,17 @@ const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
       const files = Array.from(e.dataTransfer.files).filter((f) =>
         f.type.startsWith("image/")
       );
-      if (files.length > 0) onFilesSelected(files);
+      if (files.length > 0) onFilesSelected(files, language);
     },
-    [onFilesSelected]
+    [onFilesSelected, language]
   );
 
   const handleFileInput = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const files = Array.from(e.target.files || []);
-      if (files.length > 0) onFilesSelected(files);
+      if (files.length > 0) onFilesSelected(files, language);
     },
-    [onFilesSelected]
+    [onFilesSelected, language]
   );
 
   return (
@@ -76,6 +103,23 @@ const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
           </motion.div>
         </AnimatePresence>
       </motion.div>
+
+      {/* Language selector */}
+      <div className="mt-4 flex items-center justify-center gap-2">
+        <Globe className="w-4 h-4 text-muted-foreground" />
+        <Select value={language} onValueChange={setLanguage}>
+          <SelectTrigger className="w-52 h-9 text-sm">
+            <SelectValue placeholder="Select language" />
+          </SelectTrigger>
+          <SelectContent>
+            {SUPPORTED_LANGUAGES.map((lang) => (
+              <SelectItem key={lang.code} value={lang.code}>
+                {lang.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
       {/* Quick action buttons */}
       <div className="flex gap-3 mt-4 justify-center">
