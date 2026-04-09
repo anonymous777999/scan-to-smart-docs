@@ -20,7 +20,7 @@ const Index = () => {
   const { user } = useAuth();
 
   const handleFilesSelected = useCallback(
-    async (files: File[]) => {
+    async (files: File[], language: string = "auto") => {
       if (files.length === 0 || !user) return;
 
       const file = files[0];
@@ -63,7 +63,7 @@ const Index = () => {
         const { data: result, error: fnError } = await supabase.functions.invoke(
           "extract-document",
           {
-            body: { conversionId: conversion.id, filePath },
+            body: { conversionId: conversion.id, filePath, language },
           }
         );
 
