@@ -184,8 +184,8 @@ const Index = () => {
               <ResultsView
                 fileName={fileName}
                 extractedData={extractedData}
-                onDownloadExcel={() => handleDownload("Excel")}
-                onDownloadPdf={() => handleDownload("PDF")}
+                onDownloadExcel={handleDownloadExcel}
+                onDownloadPdf={handleDownloadPdf}
                 onShare={() => toast.info("Share feature coming soon!")}
                 onReset={handleReset}
               />
