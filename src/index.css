@@ -135,3 +135,20 @@
     box-shadow: var(--shadow-elevated);
   }
 }
+
+/* Capacitor safe areas */
+html {
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+body {
+  padding-top: var(--safe-area-top);
+  padding-bottom: var(--safe-area-bottom);
+}
+
+/* Prevent overscroll bounce on Android */
+html, body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
