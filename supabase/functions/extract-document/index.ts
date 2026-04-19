@@ -42,7 +42,7 @@ serve(async (req) => {
       });
     }
 
-    const { conversionId, filePath, language } = await req.json();
+    const { conversionId, filePath, language, docType } = await req.json();
     if (!conversionId || !filePath) {
       return new Response(JSON.stringify({ error: "Missing conversionId or filePath" }), {
         status: 400,
@@ -51,6 +51,15 @@ serve(async (req) => {
     }
 
     const langHint = language && language !== "auto" ? ` The document is in ${language} language. Extract text in that language.` : "";
+    const typeHints: Record<string, string> = {
+      invoice: " This is an INVOICE — extract line items as rows with columns: Description, Qty, Unit Price, Amount. Include subtotal/tax/total as final rows.",
+      receipt: " This is a RECEIPT — extract items with columns: Item, Qty, Price. Include totals.",
+      handwritten: " This is HANDWRITTEN content — preserve original line breaks; if not tabular, use a single 'Content' column with one line per row.",
+      table: " This is a TABLE/SPREADSHEET — preserve exact column order and headers from the image.",
+      id_card: " This is an ID CARD — extract as field/value pairs with headers ['Field','Value'].",
+      business_card: " This is a BUSINESS CARD — extract as field/value pairs with headers ['Field','Value'] (Name, Title, Company, Phone, Email, Address, Website).",
+    };
+    const typeHint = docType && typeHints[docType] ? typeHints[docType] : "";
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseKey);
 
