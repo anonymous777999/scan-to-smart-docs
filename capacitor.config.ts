@@ -2,22 +2,26 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'app.lovable.dea0ef3704cb4fc78f8406aa09487533',
-  appName: 'DocSnap - Image to Excel & PDF',
+  appName: 'DocSnap',
   webDir: 'dist',
-  server: {
-    url: 'https://dea0ef37-04cb-4fc7-8f84-06aa09487533.lovableproject.com?forceHideBadge=true',
-    cleartext: true,
-  },
+  // NOTE: For local development with hot-reload, temporarily add:
+  // server: { url: 'https://dea0ef37-04cb-4fc7-8f84-06aa09487533.lovableproject.com?forceHideBadge=true', cleartext: true }
+  // REMOVE before building for Play Store — production must bundle the web assets.
   android: {
-    allowMixedContent: true,
-    minWebViewVersion: '55',
+    allowMixedContent: false,
+    minWebViewVersion: 60,
+    buildOptions: {
+      releaseType: 'AAB', // Play Store requires Android App Bundle
+    },
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 2000,
+      launchShowDuration: 1500,
       launchAutoHide: true,
       backgroundColor: '#0F172A',
       showSpinner: false,
+      androidSplashResourceName: 'splash',
+      androidScaleType: 'CENTER_CROP',
     },
     StatusBar: {
       style: 'DARK',
