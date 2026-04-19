@@ -99,7 +99,7 @@ serve(async (req) => {
         messages: [
           {
             role: "system",
-            content: `You are a document extraction AI. Analyze the image and extract ALL text, tables, forms, and structured data.${langHint} Return a JSON object with:
+            content: `You are a document extraction AI. Analyze the image and extract ALL text, tables, forms, and structured data.${langHint}${typeHint} Return a JSON object with:
 - "type": one of "table", "invoice", "form", "receipt", "handwritten", "document"
 - "title": a short title describing the document
 - "headers": array of column headers (for tables) or field names
