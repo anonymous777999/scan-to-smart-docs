@@ -3,6 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
+import { useThemeSync } from "@/hooks/useThemeSync";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +14,7 @@ import {
 const AppHeader = () => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  useThemeSync();
 
   const handleSignOut = async () => {
     await signOut();
