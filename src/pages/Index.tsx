@@ -8,9 +8,16 @@ import { toast } from "sonner";
 import { downloadExcel, downloadPdf } from "@/lib/exportUtils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { CheckCircle2, Loader2, AlertCircle } from "lucide-react";
 
 type AppState = "idle" | "processing" | "done";
 type ProcessingStage = "analyzing" | "extracting" | "formatting";
+
+interface QueueItem {
+  file: File;
+  status: "pending" | "processing" | "done" | "error";
+  error?: string;
+}
 
 const Index = () => {
   const [state, setState] = useState<AppState>("idle");
@@ -18,103 +25,153 @@ const Index = () => {
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState<ProcessingStage>("analyzing");
   const [extractedData, setExtractedData] = useState<any>(null);
+  const [queue, setQueue] = useState<QueueItem[]>([]);
   const { user } = useAuth();
 
-  const handleFilesSelected = useCallback(
-    async (files: File[], language: string = "auto") => {
-      if (files.length === 0 || !user) return;
-
-      const file = files[0];
-      setFileName(file.name);
-      setState("processing");
-      setProgress(0);
+  const processFile = useCallback(
+    async (file: File, language: string, docType: string) => {
+      if (!user) throw new Error("Not signed in");
+      const filePath = `${user.id}/${Date.now()}_${file.name}`;
+      setProgress(15);
       setStage("analyzing");
 
-      try {
-        // Upload to storage
-        const filePath = `${user.id}/${Date.now()}_${file.name}`;
-        setProgress(15);
+      const { error: uploadError } = await supabase.storage
+        .from("uploads")
+        .upload(filePath, file);
+      if (uploadError) throw new Error("Upload failed: " + uploadError.message);
 
-        const { error: uploadError } = await supabase.storage
-          .from("uploads")
-          .upload(filePath, file);
+      setProgress(30);
+      setStage("extracting");
 
-        if (uploadError) throw new Error("Upload failed: " + uploadError.message);
+      const { data: conversion, error: convError } = await supabase
+        .from("conversions")
+        .insert({
+          user_id: user.id,
+          file_name: file.name,
+          file_path: filePath,
+          status: "pending",
+        })
+        .select()
+        .single();
+      if (convError) throw new Error("Failed to create conversion record");
 
-        setProgress(30);
-        setStage("extracting");
+      setProgress(50);
 
-        // Create conversion record
-        const { data: conversion, error: convError } = await supabase
-          .from("conversions")
-          .insert({
-            user_id: user.id,
-            file_name: file.name,
-            file_path: filePath,
-            status: "pending",
-          })
-          .select()
-          .single();
+      const { data: result, error: fnError } = await supabase.functions.invoke(
+        "extract-document",
+        { body: { conversionId: conversion.id, filePath, language, docType } }
+      );
+      if (fnError) throw new Error(fnError.message || "Extraction failed");
 
-        if (convError) throw new Error("Failed to create conversion record");
-
-        setProgress(45);
-
-        // Call AI extraction
-        const { data: result, error: fnError } = await supabase.functions.invoke(
-          "extract-document",
-          {
-            body: { conversionId: conversion.id, filePath, language },
-          }
-        );
-
-        if (fnError) throw new Error(fnError.message || "Extraction failed");
-
-        setProgress(85);
-        setStage("formatting");
-
-        // Brief delay for animation
-        await new Promise((r) => setTimeout(r, 500));
-        setProgress(100);
-
-        setExtractedData(result.data);
-        setState("done");
-        toast.success("Document converted successfully!");
-      } catch (error: any) {
-        console.error("Processing error:", error);
-        toast.error(error.message || "Processing failed. Please try again.");
-        setState("idle");
-      }
+      setProgress(85);
+      setStage("formatting");
+      await new Promise((r) => setTimeout(r, 400));
+      setProgress(100);
+      return result.data;
     },
     [user]
   );
+
+  const handleFilesSelected = useCallback(
+    async (files: File[], language: string = "auto", docType: string = "auto") => {
+      if (files.length === 0 || !user) return;
+
+      // Single file: existing flow
+      if (files.length === 1) {
+        const file = files[0];
+        setFileName(file.name);
+        setQueue([]);
+        setState("processing");
+        setProgress(0);
+        try {
+          const data = await processFile(file, language, docType);
+          setExtractedData(data);
+          setState("done");
+          toast.success("Document converted!");
+        } catch (e: any) {
+          console.error(e);
+          toast.error(e.message || "Processing failed");
+          setState("idle");
+        }
+        return;
+      }
+
+      // Batch flow
+      const items: QueueItem[] = files.map((f) => ({ file: f, status: "pending" }));
+      setQueue(items);
+      setState("processing");
+      setFileName(`Batch (${files.length} files)`);
+
+      const lastResults: any[] = [];
+      for (let i = 0; i < files.length; i++) {
+        setQueue((prev) => prev.map((q, idx) => (idx === i ? { ...q, status: "processing" } : q)));
+        setProgress(0);
+        try {
+          const data = await processFile(files[i], language, docType);
+          lastResults.push(data);
+          setQueue((prev) => prev.map((q, idx) => (idx === i ? { ...q, status: "done" } : q)));
+        } catch (e: any) {
+          setQueue((prev) =>
+            prev.map((q, idx) => (idx === i ? { ...q, status: "error", error: e.message } : q))
+          );
+        }
+      }
+
+      if (lastResults.length > 0) {
+        setExtractedData(lastResults[lastResults.length - 1]);
+        setFileName(files[files.length - 1].name);
+        setState("done");
+        toast.success(`Processed ${lastResults.length} of ${files.length} file(s)`);
+      } else {
+        toast.error("All files failed to process");
+        setState("idle");
+      }
+    },
+    [user, processFile]
+  );
+
+  const handleTrySample = useCallback(async () => {
+    try {
+      const res = await fetch("/samples/sample-receipt.jpg");
+      const blob = await res.blob();
+      const file = new File([blob], "sample-receipt.jpg", { type: "image/jpeg" });
+      handleFilesSelected([file], "en", "receipt");
+    } catch {
+      toast.error("Failed to load sample");
+    }
+  }, [handleFilesSelected]);
 
   const handleReset = useCallback(() => {
     setState("idle");
     setProgress(0);
     setFileName("");
     setExtractedData(null);
+    setQueue([]);
   }, []);
 
-  const handleDownloadExcel = useCallback(() => {
-    if (!extractedData) return;
-    try {
-      downloadExcel(extractedData, fileName);
-      toast.success("Excel file downloaded!");
-    } catch {
-      toast.error("Failed to generate Excel file");
-    }
-  }, [extractedData, fileName]);
+  const handleDownloadExcel = useCallback(
+    (data: any) => {
+      try {
+        downloadExcel(data, fileName);
+        toast.success("Excel file downloaded!");
+      } catch {
+        toast.error("Failed to generate Excel file");
+      }
+    },
+    [fileName]
+  );
 
-  const handleDownloadPdf = useCallback(() => {
-    if (!extractedData) return;
-    try {
-      downloadPdf(extractedData, fileName);
-      toast.success("PDF file downloaded!");
-    } catch {
-      toast.error("Failed to generate PDF file");
-    }
-  }, [extractedData, fileName]);
+  const handleDownloadPdf = useCallback(
+    (data: any) => {
+      try {
+        downloadPdf(data, fileName);
+        toast.success("PDF file downloaded!");
+      } catch {
+        toast.error("Failed to generate PDF file");
+      }
+    },
+    [fileName]
+  );
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -132,9 +189,9 @@ const Index = () => {
             >
               <div className="text-center mb-8 max-w-md mx-auto">
                 <h1 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight leading-tight">
-                  Images to{" "}
-                  <span className="text-gradient-primary">Excel & PDF</span>
-                  <br />in seconds
+                  Images to <span className="text-gradient-primary">Excel & PDF</span>
+                  <br />
+                  in seconds
                 </h1>
                 <p className="text-muted-foreground mt-3 text-base">
                   Upload any document, invoice, or handwritten note.
@@ -142,7 +199,7 @@ const Index = () => {
                 </p>
               </div>
 
-              <UploadZone onFilesSelected={handleFilesSelected} />
+              <UploadZone onFilesSelected={handleFilesSelected} onTrySample={handleTrySample} />
 
               <div className="flex items-center justify-center gap-6 mt-10 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
@@ -170,6 +227,34 @@ const Index = () => {
               className="w-full"
             >
               <ProcessingView fileName={fileName} progress={progress} stage={stage} />
+              {queue.length > 0 && (
+                <div className="w-full max-w-lg mx-auto mt-6 rounded-2xl bg-card border border-border shadow-card p-4">
+                  <p className="text-sm font-semibold text-foreground mb-3">Batch progress</p>
+                  <ul className="space-y-2">
+                    {queue.map((q, i) => (
+                      <li
+                        key={i}
+                        className="flex items-center gap-3 text-sm text-muted-foreground"
+                      >
+                        {q.status === "done" && (
+                          <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+                        )}
+                        {q.status === "processing" && (
+                          <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" />
+                        )}
+                        {q.status === "pending" && (
+                          <span className="w-4 h-4 rounded-full border-2 border-border shrink-0" />
+                        )}
+                        {q.status === "error" && (
+                          <AlertCircle className="w-4 h-4 text-destructive shrink-0" />
+                        )}
+                        <span className="truncate flex-1">{q.file.name}</span>
+                        <span className="text-xs capitalize">{q.status}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </motion.div>
           )}
 

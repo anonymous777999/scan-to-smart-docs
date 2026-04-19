@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, Camera, Image, FileStack, Globe } from "lucide-react";
+import { Upload, Camera, Image as ImageIcon, FileStack, Globe, Sparkles } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -8,6 +8,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export const SUPPORTED_LANGUAGES = [
   { code: "auto", label: "Auto-detect" },
@@ -28,13 +30,29 @@ export const SUPPORTED_LANGUAGES = [
   { code: "ar", label: "العربية (Arabic)" },
 ] as const;
 
+export const DOC_TYPES = [
+  { id: "auto", label: "Auto", emoji: "✨" },
+  { id: "invoice", label: "Invoice", emoji: "🧾" },
+  { id: "receipt", label: "Receipt", emoji: "🧮" },
+  { id: "handwritten", label: "Notes", emoji: "✍️" },
+  { id: "table", label: "Table", emoji: "📊" },
+  { id: "id_card", label: "ID Card", emoji: "🪪" },
+  { id: "business_card", label: "Card", emoji: "💼" },
+] as const;
+
 interface UploadZoneProps {
-  onFilesSelected: (files: File[], language: string) => void;
+  onFilesSelected: (files: File[], language: string, docType: string) => void;
+  onTrySample?: () => void;
 }
 
-const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
+const UploadZone = ({ onFilesSelected, onTrySample }: UploadZoneProps) => {
   const [isDragging, setIsDragging] = useState(false);
   const [language, setLanguage] = useState("auto");
+  const [docType, setDocType] = useState<string>("auto");
+
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const batchRef = useRef<HTMLInputElement>(null);
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -43,21 +61,43 @@ const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
       const files = Array.from(e.dataTransfer.files).filter((f) =>
         f.type.startsWith("image/")
       );
-      if (files.length > 0) onFilesSelected(files, language);
+      if (files.length > 0) onFilesSelected(files, language, docType);
     },
-    [onFilesSelected, language]
+    [onFilesSelected, language, docType]
   );
 
   const handleFileInput = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const files = Array.from(e.target.files || []);
-      if (files.length > 0) onFilesSelected(files, language);
+      if (files.length > 0) onFilesSelected(files, language, docType);
+      e.target.value = "";
     },
-    [onFilesSelected, language]
+    [onFilesSelected, language, docType]
   );
 
   return (
     <div className="w-full max-w-lg mx-auto">
+      {/* Document type chips */}
+      <div className="mb-4 -mx-4 px-4 overflow-x-auto scrollbar-none">
+        <div className="flex gap-2 min-w-min justify-center">
+          {DOC_TYPES.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setDocType(t.id)}
+              className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all duration-200 active:scale-95 border",
+                docType === t.id
+                  ? "bg-primary text-primary-foreground border-primary shadow-soft"
+                  : "bg-card text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
+              )}
+            >
+              <span>{t.emoji}</span>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <motion.div
         onDragOver={(e) => {
           e.preventDefault();
@@ -73,9 +113,9 @@ const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
         }`}
       >
         <input
+          ref={galleryRef}
           type="file"
           accept="image/*"
-          multiple
           onChange={handleFileInput}
           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
         />
@@ -86,7 +126,7 @@ const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="flex flex-col items-center gap-4"
+            className="flex flex-col items-center gap-4 pointer-events-none"
           >
             <div className="w-16 h-16 rounded-2xl bg-gradient-primary flex items-center justify-center shadow-elevated">
               <Upload className="w-7 h-7 text-primary-foreground" />
@@ -121,12 +161,39 @@ const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
         </Select>
       </div>
 
+      {/* Hidden inputs for quick actions */}
+      <input
+        ref={cameraRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handleFileInput}
+        className="hidden"
+      />
+      <input
+        ref={batchRef}
+        type="file"
+        accept="image/*"
+        multiple
+        onChange={handleFileInput}
+        className="hidden"
+      />
+
       {/* Quick action buttons */}
       <div className="flex gap-3 mt-4 justify-center">
-        <QuickAction icon={Camera} label="Camera" />
-        <QuickAction icon={Image} label="Gallery" />
-        <QuickAction icon={FileStack} label="Batch" />
+        <QuickAction icon={Camera} label="Camera" onClick={() => cameraRef.current?.click()} />
+        <QuickAction icon={ImageIcon} label="Gallery" onClick={() => galleryRef.current?.click()} />
+        <QuickAction icon={FileStack} label="Batch" onClick={() => batchRef.current?.click()} />
       </div>
+
+      {onTrySample && (
+        <div className="mt-5 flex justify-center">
+          <Button variant="ghost" size="sm" onClick={onTrySample} className="gap-2 text-muted-foreground hover:text-primary">
+            <Sparkles className="w-4 h-4" />
+            Try a sample document
+          </Button>
+        </div>
+      )}
     </div>
   );
 };
@@ -134,11 +201,17 @@ const UploadZone = ({ onFilesSelected }: UploadZoneProps) => {
 const QuickAction = ({
   icon: Icon,
   label,
+  onClick,
 }: {
   icon: typeof Camera;
   label: string;
+  onClick?: () => void;
 }) => (
-  <button className="flex flex-col items-center gap-1.5 px-5 py-3 rounded-xl bg-card shadow-soft hover:shadow-card transition-all duration-200 active:scale-95">
+  <button
+    type="button"
+    onClick={onClick}
+    className="flex flex-col items-center gap-1.5 px-5 py-3 rounded-xl bg-card shadow-soft hover:shadow-card transition-all duration-200 active:scale-95"
+  >
     <Icon className="w-5 h-5 text-primary" />
     <span className="text-xs font-medium text-muted-foreground">{label}</span>
   </button>
