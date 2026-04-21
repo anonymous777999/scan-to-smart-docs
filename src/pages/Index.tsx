@@ -4,11 +4,13 @@ import AppHeader from "@/components/AppHeader";
 import UploadZone from "@/components/UploadZone";
 import ProcessingView from "@/components/ProcessingView";
 import ResultsView from "@/components/ResultsView";
+import OnboardingTour from "@/components/OnboardingTour";
+import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { downloadExcel, downloadPdf } from "@/lib/exportUtils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { CheckCircle2, Loader2, AlertCircle } from "lucide-react";
+import { CheckCircle2, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 
 type AppState = "idle" | "processing" | "done";
 type ProcessingStage = "analyzing" | "extracting" | "formatting";
@@ -26,6 +28,7 @@ const Index = () => {
   const [stage, setStage] = useState<ProcessingStage>("analyzing");
   const [extractedData, setExtractedData] = useState<any>(null);
   const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [errorState, setErrorState] = useState<{ message: string; files: File[]; language: string; docType: string } | null>(null);
   const { user } = useAuth();
 
   const processFile = useCallback(
@@ -75,6 +78,7 @@ const Index = () => {
   const handleFilesSelected = useCallback(
     async (files: File[], language: string = "auto", docType: string = "auto") => {
       if (files.length === 0 || !user) return;
+      setErrorState(null);
 
       // Single file: existing flow
       if (files.length === 1) {
@@ -90,7 +94,7 @@ const Index = () => {
           toast.success("Document converted!");
         } catch (e: any) {
           console.error(e);
-          toast.error(e.message || "Processing failed");
+          setErrorState({ message: e.message || "Processing failed", files, language, docType });
           setState("idle");
         }
         return;
@@ -147,7 +151,20 @@ const Index = () => {
     setFileName("");
     setExtractedData(null);
     setQueue([]);
+    setErrorState(null);
   }, []);
+
+  const handleRetry = useCallback(
+    (newLanguage?: string) => {
+      if (!errorState) return;
+      handleFilesSelected(
+        errorState.files,
+        newLanguage ?? errorState.language,
+        errorState.docType
+      );
+    },
+    [errorState, handleFilesSelected]
+  );
 
   const handleDownloadExcel = useCallback(
     (data: any) => {
@@ -175,6 +192,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <OnboardingTour />
       <AppHeader />
 
       <main className="flex-1 flex flex-col items-center justify-center px-4 pb-8">
@@ -198,6 +216,32 @@ const Index = () => {
                   <br className="hidden sm:block" /> AI extracts and structures it for you.
                 </p>
               </div>
+
+              {errorState && (
+                <div className="max-w-lg mx-auto mb-4 rounded-2xl bg-destructive/10 border border-destructive/30 p-4">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-foreground">Extraction failed</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 break-words">
+                        {errorState.message}
+                      </p>
+                      <div className="flex flex-wrap gap-2 mt-3">
+                        <Button size="sm" variant="default" onClick={() => handleRetry()}>
+                          <RefreshCw className="w-3 h-3 mr-1.5" />
+                          Retry
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => handleRetry("en")}>
+                          Try in English
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setErrorState(null)}>
+                          Dismiss
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <UploadZone onFilesSelected={handleFilesSelected} onTrySample={handleTrySample} />
 

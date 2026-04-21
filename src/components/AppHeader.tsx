@@ -1,6 +1,6 @@
-import { Scan, LogOut, User } from "lucide-react";
+import { Scan, LogOut, Clock } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useThemeSync } from "@/hooks/useThemeSync";
@@ -39,6 +39,11 @@ const AppHeader = () => {
         <span className="text-lg font-bold text-foreground tracking-tight">DocScan AI</span>
       </div>
       <div className="flex items-center gap-2">
+      <Link to="/history">
+        <Button variant="ghost" size="icon" aria-label="History" title="History">
+          <Clock className="w-4 h-4" />
+        </Button>
+      </Link>
       <ThemeToggle />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
