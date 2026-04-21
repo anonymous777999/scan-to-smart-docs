@@ -28,11 +28,11 @@ const Index = () => {
   const [stage, setStage] = useState<ProcessingStage>("analyzing");
   const [extractedData, setExtractedData] = useState<any>(null);
   const [queue, setQueue] = useState<QueueItem[]>([]);
-  const [errorState, setErrorState] = useState<{ message: string; files: File[]; language: string; docType: string } | null>(null);
+  const [errorState, setErrorState] = useState<{ message: string; files: File[]; language: string; docType: string; forceModel: string } | null>(null);
   const { user } = useAuth();
 
   const processFile = useCallback(
-    async (file: File, language: string, docType: string) => {
+    async (file: File, language: string, docType: string, forceModel: string) => {
       if (!user) throw new Error("Not signed in");
       const filePath = `${user.id}/${Date.now()}_${file.name}`;
       setProgress(15);
@@ -60,9 +60,12 @@ const Index = () => {
 
       setProgress(50);
 
+      const fnBody: any = { conversionId: conversion.id, filePath, language, docType };
+      if (forceModel && forceModel !== "auto") fnBody.forceModel = forceModel;
+
       const { data: result, error: fnError } = await supabase.functions.invoke(
         "extract-document",
-        { body: { conversionId: conversion.id, filePath, language, docType } }
+        { body: fnBody }
       );
       if (fnError) throw new Error(fnError.message || "Extraction failed");
 
@@ -76,11 +79,11 @@ const Index = () => {
   );
 
   const handleFilesSelected = useCallback(
-    async (files: File[], language: string = "auto", docType: string = "auto") => {
+    async (files: File[], language: string = "auto", docType: string = "auto", forceModel: string = "auto") => {
       if (files.length === 0 || !user) return;
       setErrorState(null);
 
-      // Single file: existing flow
+      // Single file
       if (files.length === 1) {
         const file = files[0];
         setFileName(file.name);
@@ -88,19 +91,19 @@ const Index = () => {
         setState("processing");
         setProgress(0);
         try {
-          const data = await processFile(file, language, docType);
+          const data = await processFile(file, language, docType, forceModel);
           setExtractedData(data);
           setState("done");
           toast.success("Document converted!");
         } catch (e: any) {
           console.error(e);
-          setErrorState({ message: e.message || "Processing failed", files, language, docType });
+          setErrorState({ message: e.message || "Processing failed", files, language, docType, forceModel });
           setState("idle");
         }
         return;
       }
 
-      // Batch flow
+      // Batch
       const items: QueueItem[] = files.map((f) => ({ file: f, status: "pending" }));
       setQueue(items);
       setState("processing");
@@ -111,7 +114,7 @@ const Index = () => {
         setQueue((prev) => prev.map((q, idx) => (idx === i ? { ...q, status: "processing" } : q)));
         setProgress(0);
         try {
-          const data = await processFile(files[i], language, docType);
+          const data = await processFile(files[i], language, docType, forceModel);
           lastResults.push(data);
           setQueue((prev) => prev.map((q, idx) => (idx === i ? { ...q, status: "done" } : q)));
         } catch (e: any) {
@@ -139,7 +142,7 @@ const Index = () => {
       const res = await fetch("/samples/sample-receipt.jpg");
       const blob = await res.blob();
       const file = new File([blob], "sample-receipt.jpg", { type: "image/jpeg" });
-      handleFilesSelected([file], "en", "receipt");
+      handleFilesSelected([file], "en", "receipt", "auto");
     } catch {
       toast.error("Failed to load sample");
     }
@@ -160,7 +163,8 @@ const Index = () => {
       handleFilesSelected(
         errorState.files,
         newLanguage ?? errorState.language,
-        errorState.docType
+        errorState.docType,
+        errorState.forceModel
       );
     },
     [errorState, handleFilesSelected]

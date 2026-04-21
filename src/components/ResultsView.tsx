@@ -14,6 +14,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import ModelRouterBadge from "@/components/ModelRouterBadge";
+import type { RoutingMeta } from "@/lib/modelRouting";
 
 interface ExtractedData {
   type?: string;
@@ -23,6 +25,7 @@ interface ExtractedData {
   raw_text?: string;
   language?: string;
   confidence?: number;
+  _routing?: RoutingMeta;
 }
 
 interface ResultsViewProps {
