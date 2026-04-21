@@ -82,9 +82,15 @@ serve(async (req) => {
       });
     }
 
-    // Convert to base64
+    // Convert to base64 (chunked to avoid call stack overflow on large files)
     const arrayBuffer = await fileData.arrayBuffer();
-    const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+    const bytes = new Uint8Array(arrayBuffer);
+    let binary = "";
+    const chunkSize = 0x8000; // 32KB chunks
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize) as unknown as number[]);
+    }
+    const base64 = btoa(binary);
     const mimeType = fileData.type || "image/jpeg";
 
     // Call AI to extract data
