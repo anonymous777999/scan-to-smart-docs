@@ -1,14 +1,16 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import AppHeader from "@/components/AppHeader";
 import UploadZone from "@/components/UploadZone";
 import ProcessingView from "@/components/ProcessingView";
 import ResultsView from "@/components/ResultsView";
+import OnboardingTour from "@/components/OnboardingTour";
+import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { downloadExcel, downloadPdf } from "@/lib/exportUtils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { CheckCircle2, Loader2, AlertCircle } from "lucide-react";
+import { CheckCircle2, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 
 type AppState = "idle" | "processing" | "done";
 type ProcessingStage = "analyzing" | "extracting" | "formatting";
@@ -26,6 +28,7 @@ const Index = () => {
   const [stage, setStage] = useState<ProcessingStage>("analyzing");
   const [extractedData, setExtractedData] = useState<any>(null);
   const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [errorState, setErrorState] = useState<{ message: string; files: File[]; language: string; docType: string } | null>(null);
   const { user } = useAuth();
 
   const processFile = useCallback(
@@ -75,6 +78,7 @@ const Index = () => {
   const handleFilesSelected = useCallback(
     async (files: File[], language: string = "auto", docType: string = "auto") => {
       if (files.length === 0 || !user) return;
+      setErrorState(null);
 
       // Single file: existing flow
       if (files.length === 1) {
@@ -90,7 +94,7 @@ const Index = () => {
           toast.success("Document converted!");
         } catch (e: any) {
           console.error(e);
-          toast.error(e.message || "Processing failed");
+          setErrorState({ message: e.message || "Processing failed", files, language, docType });
           setState("idle");
         }
         return;
@@ -147,7 +151,20 @@ const Index = () => {
     setFileName("");
     setExtractedData(null);
     setQueue([]);
+    setErrorState(null);
   }, []);
+
+  const handleRetry = useCallback(
+    (newLanguage?: string) => {
+      if (!errorState) return;
+      handleFilesSelected(
+        errorState.files,
+        newLanguage ?? errorState.language,
+        errorState.docType
+      );
+    },
+    [errorState, handleFilesSelected]
+  );
 
   const handleDownloadExcel = useCallback(
     (data: any) => {
