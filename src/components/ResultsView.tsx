@@ -154,6 +154,9 @@ const ResultsView = ({
         )}
       </div>
 
+      {/* Smart router badge */}
+      {extractedData?._routing && <ModelRouterBadge routing={extractedData._routing} />}
+
       {/* Editable table card */}
       <div className="rounded-2xl bg-card shadow-card border border-border overflow-hidden mb-4">
         <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-3 flex-wrap">
