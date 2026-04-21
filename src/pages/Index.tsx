@@ -192,6 +192,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
+      <OnboardingTour />
       <AppHeader />
 
       <main className="flex-1 flex flex-col items-center justify-center px-4 pb-8">
@@ -215,6 +216,32 @@ const Index = () => {
                   <br className="hidden sm:block" /> AI extracts and structures it for you.
                 </p>
               </div>
+
+              {errorState && (
+                <div className="max-w-lg mx-auto mb-4 rounded-2xl bg-destructive/10 border border-destructive/30 p-4">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-foreground">Extraction failed</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 break-words">
+                        {errorState.message}
+                      </p>
+                      <div className="flex flex-wrap gap-2 mt-3">
+                        <Button size="sm" variant="default" onClick={() => handleRetry()}>
+                          <RefreshCw className="w-3 h-3 mr-1.5" />
+                          Retry
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => handleRetry("en")}>
+                          Try in English
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setErrorState(null)}>
+                          Dismiss
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <UploadZone onFilesSelected={handleFilesSelected} onTrySample={handleTrySample} />
 
