@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import AppHeader from "@/components/AppHeader";
 import UploadZone from "@/components/UploadZone";
