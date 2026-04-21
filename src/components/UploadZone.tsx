@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, Camera, Image as ImageIcon, FileStack, Globe, Sparkles } from "lucide-react";
+import { Upload, Camera, Image as ImageIcon, FileStack, Globe, Sparkles, Cpu } from "lucide-react";
+import { MODEL_OPTIONS } from "@/lib/modelRouting";
 import {
   Select,
   SelectContent,
@@ -41,7 +42,7 @@ export const DOC_TYPES = [
 ] as const;
 
 interface UploadZoneProps {
-  onFilesSelected: (files: File[], language: string, docType: string) => void;
+  onFilesSelected: (files: File[], language: string, docType: string, forceModel: string) => void;
   onTrySample?: () => void;
 }
 
@@ -49,6 +50,7 @@ const UploadZone = ({ onFilesSelected, onTrySample }: UploadZoneProps) => {
   const [isDragging, setIsDragging] = useState(false);
   const [language, setLanguage] = useState("auto");
   const [docType, setDocType] = useState<string>("auto");
+  const [forceModel, setForceModel] = useState<string>("auto");
 
   const galleryRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -61,18 +63,18 @@ const UploadZone = ({ onFilesSelected, onTrySample }: UploadZoneProps) => {
       const files = Array.from(e.dataTransfer.files).filter((f) =>
         f.type.startsWith("image/")
       );
-      if (files.length > 0) onFilesSelected(files, language, docType);
+      if (files.length > 0) onFilesSelected(files, language, docType, forceModel);
     },
-    [onFilesSelected, language, docType]
+    [onFilesSelected, language, docType, forceModel]
   );
 
   const handleFileInput = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const files = Array.from(e.target.files || []);
-      if (files.length > 0) onFilesSelected(files, language, docType);
+      if (files.length > 0) onFilesSelected(files, language, docType, forceModel);
       e.target.value = "";
     },
-    [onFilesSelected, language, docType]
+    [onFilesSelected, language, docType, forceModel]
   );
 
   return (
@@ -144,21 +146,39 @@ const UploadZone = ({ onFilesSelected, onTrySample }: UploadZoneProps) => {
         </AnimatePresence>
       </motion.div>
 
-      {/* Language selector */}
-      <div className="mt-4 flex items-center justify-center gap-2">
-        <Globe className="w-4 h-4 text-muted-foreground" />
-        <Select value={language} onValueChange={setLanguage}>
-          <SelectTrigger className="w-52 h-9 text-sm">
-            <SelectValue placeholder="Select language" />
-          </SelectTrigger>
-          <SelectContent>
-            {SUPPORTED_LANGUAGES.map((lang) => (
-              <SelectItem key={lang.code} value={lang.code}>
-                {lang.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      {/* Language + Model selectors */}
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <div className="flex items-center gap-2">
+          <Globe className="w-4 h-4 text-muted-foreground" />
+          <Select value={language} onValueChange={setLanguage}>
+            <SelectTrigger className="w-44 h-9 text-sm">
+              <SelectValue placeholder="Select language" />
+            </SelectTrigger>
+            <SelectContent>
+              {SUPPORTED_LANGUAGES.map((lang) => (
+                <SelectItem key={lang.code} value={lang.code}>
+                  {lang.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex items-center gap-2">
+          <Cpu className="w-4 h-4 text-muted-foreground" />
+          <Select value={forceModel} onValueChange={setForceModel}>
+            <SelectTrigger className="w-52 h-9 text-sm" title="Force a specific model (power users)">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MODEL_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  <span className="mr-1.5">{opt.emoji}</span>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* Hidden inputs for quick actions */}

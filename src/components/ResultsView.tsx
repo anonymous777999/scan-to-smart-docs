@@ -14,6 +14,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import ModelRouterBadge from "@/components/ModelRouterBadge";
+import type { RoutingMeta } from "@/lib/modelRouting";
 
 interface ExtractedData {
   type?: string;
@@ -23,6 +25,7 @@ interface ExtractedData {
   raw_text?: string;
   language?: string;
   confidence?: number;
+  _routing?: RoutingMeta;
 }
 
 interface ResultsViewProps {
@@ -150,6 +153,9 @@ const ResultsView = ({
           </p>
         )}
       </div>
+
+      {/* Smart router badge */}
+      {extractedData?._routing && <ModelRouterBadge routing={extractedData._routing} />}
 
       {/* Editable table card */}
       <div className="rounded-2xl bg-card shadow-card border border-border overflow-hidden mb-4">
