@@ -110,7 +110,7 @@ serve(async (req) => {
       });
     }
 
-    const { conversionId, filePath, language, docType, forceModel } = await req.json();
+    const { conversionId, filePath, language, docType, forceModel, fileHash, fileSize } = await req.json();
     if (!conversionId || !filePath) {
       return new Response(JSON.stringify({ error: "Missing conversionId or filePath" }), {
         status: 400,

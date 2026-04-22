@@ -17,10 +17,10 @@ export interface RoutingMeta {
 }
 
 export const MODEL_OPTIONS = [
-  { value: "auto", label: "Auto (Smart Router)", emoji: "🤖" },
-  { value: MODEL_HAIKU, label: "Haiku — Fast & cheap", emoji: "⚡" },
-  { value: MODEL_SONNET, label: "Sonnet — Balanced", emoji: "🧠" },
-  { value: MODEL_OPUS, label: "Opus — Max quality", emoji: "🔥" },
+  { value: "auto", label: "Auto (Best Balance)", emoji: "🤖", hint: "Picks the right model for each image" },
+  { value: MODEL_HAIKU, label: "Fast — cheapest", emoji: "⚡", hint: "Best for clear screenshots" },
+  { value: MODEL_SONNET, label: "Balanced — recommended", emoji: "🧠", hint: "Good speed + accuracy" },
+  { value: MODEL_OPUS, label: "Best — most accurate", emoji: "🔥", hint: "Slow & costly, use for tough images" },
 ] as const;
 
 export function modelDisplay(model: string): { emoji: string; name: string } {
