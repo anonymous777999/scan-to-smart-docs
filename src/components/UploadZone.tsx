@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, Camera, Image as ImageIcon, FileStack, Globe, Sparkles, Cpu } from "lucide-react";
+import { Upload, Camera, Image as ImageIcon, FileStack, Globe, Sparkles, Cpu, ChevronDown } from "lucide-react";
 import { MODEL_OPTIONS } from "@/lib/modelRouting";
 import {
   Select,
@@ -51,6 +51,7 @@ const UploadZone = ({ onFilesSelected, onTrySample }: UploadZoneProps) => {
   const [language, setLanguage] = useState("auto");
   const [docType, setDocType] = useState<string>("auto");
   const [forceModel, setForceModel] = useState<string>("auto");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   const galleryRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
@@ -60,9 +61,7 @@ const UploadZone = ({ onFilesSelected, onTrySample }: UploadZoneProps) => {
     (e: React.DragEvent) => {
       e.preventDefault();
       setIsDragging(false);
-      const files = Array.from(e.dataTransfer.files).filter((f) =>
-        f.type.startsWith("image/")
-      );
+      const files = Array.from(e.dataTransfer.files);
       if (files.length > 0) onFilesSelected(files, language, docType, forceModel);
     },
     [onFilesSelected, language, docType, forceModel]
@@ -76,6 +75,8 @@ const UploadZone = ({ onFilesSelected, onTrySample }: UploadZoneProps) => {
     },
     [onFilesSelected, language, docType, forceModel]
   );
+
+  const advancedActive = language !== "auto" || forceModel !== "auto";
 
   return (
     <div className="w-full max-w-lg mx-auto">
@@ -117,7 +118,7 @@ const UploadZone = ({ onFilesSelected, onTrySample }: UploadZoneProps) => {
         <input
           ref={galleryRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           onChange={handleFileInput}
           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
         />
@@ -139,47 +140,12 @@ const UploadZone = ({ onFilesSelected, onTrySample }: UploadZoneProps) => {
                 {isDragging ? "Drop images here" : "Upload your images"}
               </p>
               <p className="text-sm text-muted-foreground mt-1">
-                Drag & drop or tap to browse • PNG, JPG, HEIC
+                Drag & drop or tap to browse • PNG, JPG, HEIC up to 30MB
               </p>
             </div>
           </motion.div>
         </AnimatePresence>
       </motion.div>
-
-      {/* Language + Model selectors */}
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-        <div className="flex items-center gap-2">
-          <Globe className="w-4 h-4 text-muted-foreground" />
-          <Select value={language} onValueChange={setLanguage}>
-            <SelectTrigger className="w-44 h-9 text-sm">
-              <SelectValue placeholder="Select language" />
-            </SelectTrigger>
-            <SelectContent>
-              {SUPPORTED_LANGUAGES.map((lang) => (
-                <SelectItem key={lang.code} value={lang.code}>
-                  {lang.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex items-center gap-2">
-          <Cpu className="w-4 h-4 text-muted-foreground" />
-          <Select value={forceModel} onValueChange={setForceModel}>
-            <SelectTrigger className="w-52 h-9 text-sm" title="Force a specific model (power users)">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {MODEL_OPTIONS.map((opt) => (
-                <SelectItem key={opt.value} value={opt.value}>
-                  <span className="mr-1.5">{opt.emoji}</span>
-                  {opt.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
 
       {/* Hidden inputs for quick actions */}
       <input
@@ -193,7 +159,7 @@ const UploadZone = ({ onFilesSelected, onTrySample }: UploadZoneProps) => {
       <input
         ref={batchRef}
         type="file"
-        accept="image/*"
+        accept="image/*,.heic,.heif"
         multiple
         onChange={handleFileInput}
         className="hidden"
@@ -201,9 +167,84 @@ const UploadZone = ({ onFilesSelected, onTrySample }: UploadZoneProps) => {
 
       {/* Quick action buttons */}
       <div className="flex gap-3 mt-4 justify-center">
-        <QuickAction icon={Camera} label="Camera" onClick={() => cameraRef.current?.click()} />
+        <QuickAction icon={Camera} label="Camera" onClick={() => cameraRef.current?.click()} primary />
         <QuickAction icon={ImageIcon} label="Gallery" onClick={() => galleryRef.current?.click()} />
         <QuickAction icon={FileStack} label="Batch" onClick={() => batchRef.current?.click()} />
+      </div>
+
+      {/* Advanced options (collapsed by default) */}
+      <div className="mt-5">
+        <button
+          onClick={() => setAdvancedOpen((v) => !v)}
+          className="mx-auto flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", advancedOpen && "rotate-180")} />
+          Advanced options
+          {advancedActive && !advancedOpen && (
+            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-semibold">
+              custom
+            </span>
+          )}
+        </button>
+
+        <AnimatePresence initial={false}>
+          {advancedOpen && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="overflow-hidden"
+            >
+              <div className="mt-3 rounded-2xl border border-border bg-card p-4 space-y-4">
+                <div>
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-foreground mb-1.5">
+                    <Globe className="w-3.5 h-3.5 text-muted-foreground" />
+                    Language
+                  </label>
+                  <Select value={language} onValueChange={setLanguage}>
+                    <SelectTrigger className="h-9 text-sm">
+                      <SelectValue placeholder="Select language" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SUPPORTED_LANGUAGES.map((lang) => (
+                        <SelectItem key={lang.code} value={lang.code}>
+                          {lang.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Auto-detect works for most documents.
+                  </p>
+                </div>
+
+                <div>
+                  <label className="flex items-center gap-1.5 text-xs font-semibold text-foreground mb-1.5">
+                    <Cpu className="w-3.5 h-3.5 text-muted-foreground" />
+                    Quality Mode
+                  </label>
+                  <Select value={forceModel} onValueChange={setForceModel}>
+                    <SelectTrigger className="h-9 text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {MODEL_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          <span className="mr-1.5">{opt.emoji}</span>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Trade off speed, accuracy, and cost. Auto picks for you.
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {onTrySample && (
@@ -222,18 +263,23 @@ const QuickAction = ({
   icon: Icon,
   label,
   onClick,
+  primary = false,
 }: {
   icon: typeof Camera;
   label: string;
   onClick?: () => void;
+  primary?: boolean;
 }) => (
   <button
     type="button"
     onClick={onClick}
-    className="flex flex-col items-center gap-1.5 px-5 py-3 rounded-xl bg-card shadow-soft hover:shadow-card transition-all duration-200 active:scale-95"
+    className={cn(
+      "flex flex-col items-center gap-1.5 px-5 py-3 rounded-xl shadow-soft hover:shadow-card transition-all duration-200 active:scale-95",
+      primary ? "bg-gradient-primary text-primary-foreground" : "bg-card"
+    )}
   >
-    <Icon className="w-5 h-5 text-primary" />
-    <span className="text-xs font-medium text-muted-foreground">{label}</span>
+    <Icon className={cn("w-5 h-5", primary ? "text-primary-foreground" : "text-primary")} />
+    <span className={cn("text-xs font-medium", primary ? "text-primary-foreground" : "text-muted-foreground")}>{label}</span>
   </button>
 );
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, FileText, Search, Download, Calendar, AlertCircle, Loader2, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, FileText, Search, Download, Calendar, AlertCircle, Loader2, CheckCircle2, Trash2 } from "lucide-react";
 import AppHeader from "@/components/AppHeader";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -69,6 +69,19 @@ const History = () => {
       toast.success(`${type.toUpperCase()} downloaded`);
     } catch {
       toast.error("Download failed");
+    }
+  };
+
+  const handleDelete = async (item: Conversion) => {
+    if (!confirm(`Delete "${item.file_name}"? This can't be undone.`)) return;
+    const prev = items;
+    setItems((curr) => curr.filter((i) => i.id !== item.id));
+    const { error } = await supabase.from("conversions").delete().eq("id", item.id);
+    if (error) {
+      setItems(prev);
+      toast.error("Failed to delete");
+    } else {
+      toast.success("Deleted");
     }
   };
 
@@ -178,6 +191,15 @@ const History = () => {
                       </Button>
                     </div>
                   )}
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => handleDelete(item)}
+                    aria-label="Delete"
+                    className="shrink-0 h-8 w-8 text-muted-foreground hover:text-destructive"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </Button>
                 </motion.li>
               );
             })}

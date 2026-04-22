@@ -110,7 +110,7 @@ serve(async (req) => {
       });
     }
 
-    const { conversionId, filePath, language, docType, forceModel } = await req.json();
+    const { conversionId, filePath, language, docType, forceModel, fileHash, fileSize } = await req.json();
     if (!conversionId || !filePath) {
       return new Response(JSON.stringify({ error: "Missing conversionId or filePath" }), {
         status: 400,
@@ -132,6 +132,30 @@ serve(async (req) => {
     const typeHint = docType && typeHints[docType] ? typeHints[docType] : "";
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseKey);
+
+    // ---------- Dedupe: reuse last successful extraction with the same hash for this user ----------
+    if (fileHash) {
+      const { data: prior } = await supabaseAdmin
+        .from("conversions")
+        .select("extracted_data")
+        .eq("user_id", user.id)
+        .eq("status", "completed")
+        .filter("extracted_data->>_hash", "eq", fileHash)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (prior?.extracted_data) {
+        const reused = { ...(prior.extracted_data as any), _reused: true };
+        await supabaseAdmin.from("conversions").update({
+          status: "completed",
+          extracted_data: reused,
+        }).eq("id", conversionId);
+        return new Response(JSON.stringify({ success: true, data: reused, routing: reused._routing, reused: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
     await supabaseAdmin.from("conversions").update({ status: "processing" }).eq("id", conversionId);
 
     // Download image
@@ -171,7 +195,22 @@ serve(async (req) => {
 
     const validForce = forceModel && [MODEL_HAIKU, MODEL_SONNET, MODEL_OPUS].includes(forceModel);
 
-    if (!validForce) {
+    // Skip scorer for obvious "easy" cases: clean small uploads of structured docs.
+    // This saves ~800ms + a Haiku call when the user already told us it's a table/screenshot.
+    const SKIP_SIZE_BYTES = 700 * 1024; // ~700KB
+    const easyDocTypes = new Set(["table", "invoice", "receipt", "id_card", "business_card"]);
+    const canSkipScorer =
+      !validForce &&
+      typeof fileSize === "number" &&
+      fileSize > 0 &&
+      fileSize <= SKIP_SIZE_BYTES &&
+      easyDocTypes.has(docType);
+
+    if (canSkipScorer) {
+      clarityScore = 2;
+      scoreReason = "Small structured upload — scored as clear without an extra call.";
+      scorerUsed = false;
+    } else if (!validForce) {
       try {
         const scoreResp = await callAnthropic(
           anthropicKey,
@@ -299,6 +338,7 @@ Return ONLY valid JSON, no markdown, no commentary.`;
     };
 
     extractedData._routing = routing;
+    if (fileHash) extractedData._hash = fileHash;
 
     await supabaseAdmin.from("conversions").update({
       status: "completed",

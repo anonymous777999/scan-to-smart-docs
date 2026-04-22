@@ -146,10 +146,36 @@ const ResultsView = ({
         </motion.div>
         <h2 className="text-xl font-bold text-foreground">Conversion complete!</h2>
         <p className="text-sm text-muted-foreground mt-1">{extractedData?.title || fileName}</p>
-        {extractedData?.confidence != null && (
-          <p className="text-xs text-muted-foreground mt-1">
-            Confidence: {Math.round(extractedData.confidence * 100)}% •{" "}
-            {extractedData.language?.toUpperCase()} • {extractedData.type}
+        <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+          {extractedData?.confidence != null && (() => {
+            const pct = Math.round((extractedData.confidence ?? 0) * 100);
+            const tier = pct >= 85 ? "high" : pct >= 65 ? "medium" : "low";
+            const styles = {
+              high: "bg-primary/10 text-primary border-primary/20",
+              medium: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+              low: "bg-destructive/10 text-destructive border-destructive/20",
+            }[tier];
+            const label = { high: "High", medium: "Medium", low: "Low" }[tier];
+            return (
+              <span className={cn("px-2 py-0.5 rounded-full text-[11px] font-semibold border", styles)}>
+                {label} confidence · {pct}%
+              </span>
+            );
+          })()}
+          {extractedData?.language && (
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-muted text-muted-foreground">
+              {extractedData.language.toUpperCase()}
+            </span>
+          )}
+          {(extractedData as any)?._reused && (
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-accent text-accent-foreground" title="We reused a previous extraction of the same image">
+              ♻︎ Reused
+            </span>
+          )}
+        </div>
+        {extractedData?.confidence != null && extractedData.confidence < 0.65 && (
+          <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">
+            Some cells may be uncertain — please review and edit before exporting.
           </p>
         )}
       </div>
