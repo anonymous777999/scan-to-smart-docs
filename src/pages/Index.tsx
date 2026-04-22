@@ -8,9 +8,12 @@ import OnboardingTour from "@/components/OnboardingTour";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { downloadExcel, downloadPdf } from "@/lib/exportUtils";
+import { prepareFile } from "@/lib/filePrep";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { CheckCircle2, Loader2, AlertCircle, RefreshCw } from "lucide-react";
+
+const PROCESSING_TIMEOUT_MS = 75_000; // 75s — Anthropic vision typically returns under 30s
 
 type AppState = "idle" | "processing" | "done";
 type ProcessingStage = "analyzing" | "extracting" | "formatting";
@@ -32,18 +35,23 @@ const Index = () => {
   const { user } = useAuth();
 
   const processFile = useCallback(
-    async (file: File, language: string, docType: string, forceModel: string) => {
+    async (rawFile: File, language: string, docType: string, forceModel: string) => {
       if (!user) throw new Error("Not signed in");
-      const filePath = `${user.id}/${Date.now()}_${file.name}`;
-      setProgress(15);
+
+      // 1) Client-side preprocessing: HEIC→JPEG, resize, validate, hash
+      setProgress(8);
       setStage("analyzing");
+      const { file, hash } = await prepareFile(rawFile);
+
+      const filePath = `${user.id}/${Date.now()}_${file.name}`;
+      setProgress(20);
 
       const { error: uploadError } = await supabase.storage
         .from("uploads")
         .upload(filePath, file);
       if (uploadError) throw new Error("Upload failed: " + uploadError.message);
 
-      setProgress(30);
+      setProgress(35);
       setStage("extracting");
 
       const { data: conversion, error: convError } = await supabase
@@ -60,18 +68,34 @@ const Index = () => {
 
       setProgress(50);
 
-      const fnBody: any = { conversionId: conversion.id, filePath, language, docType };
+      const fnBody: any = {
+        conversionId: conversion.id,
+        filePath,
+        language,
+        docType,
+        fileHash: hash,
+        fileSize: file.size,
+      };
       if (forceModel && forceModel !== "auto") fnBody.forceModel = forceModel;
 
-      const { data: result, error: fnError } = await supabase.functions.invoke(
-        "extract-document",
-        { body: fnBody }
+      // Race the invocation against a client-side timeout so users never get stuck.
+      const invokePromise = supabase.functions.invoke("extract-document", { body: fnBody });
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(
+          () => reject(new Error("Extraction is taking longer than expected. Please retry.")),
+          PROCESSING_TIMEOUT_MS
+        )
       );
+
+      const { data: result, error: fnError } = (await Promise.race([
+        invokePromise,
+        timeoutPromise,
+      ])) as Awaited<typeof invokePromise>;
       if (fnError) throw new Error(fnError.message || "Extraction failed");
 
       setProgress(85);
       setStage("formatting");
-      await new Promise((r) => setTimeout(r, 400));
+      await new Promise((r) => setTimeout(r, 300));
       setProgress(100);
       return result.data;
     },
