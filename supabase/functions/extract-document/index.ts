@@ -338,6 +338,7 @@ Return ONLY valid JSON, no markdown, no commentary.`;
     };
 
     extractedData._routing = routing;
+    if (fileHash) extractedData._hash = fileHash;
 
     await supabaseAdmin.from("conversions").update({
       status: "completed",
