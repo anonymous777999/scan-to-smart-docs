@@ -3,7 +3,7 @@ import { Capacitor } from "@capacitor/core";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { Keyboard } from "@capacitor/keyboard";
-import App from "./App.tsx";
+import App from "./App";
 import "./index.css";
 
 // Capacitor platform setup
