@@ -31,36 +31,38 @@ const AppHeader = () => {
     : user?.email?.charAt(0).toUpperCase() || "?";
 
   return (
-    <header className="w-full px-4 py-4 flex items-center justify-between">
-      <div className="flex items-center gap-2.5">
-        <div className="w-9 h-9 rounded-xl bg-gradient-primary flex items-center justify-center shadow-soft">
-          <Scan className="w-5 h-5 text-primary-foreground" />
+    <header className="sticky top-0 z-40 w-full border-b border-background/50 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
+      <div className="px-4 py-3 flex items-center justify-between">
+        <Link to="/app" className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-gradient-primary flex items-center justify-center shadow-lg shadow-primary/20">
+            <Scan className="w-5 h-5 text-primary-foreground" />
+          </div>
+          <span className="text-lg font-extrabold text-foreground tracking-tight">DocSnap</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          <Link to="/history">
+            <Button variant="ghost" size="icon" aria-label="History" title="History">
+              <Clock className="w-4 h-4" />
+            </Button>
+          </Link>
+          <ThemeToggle />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold shadow-sm">
+                {initials}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="border border-border shadow-xl">
+              <DropdownMenuItem className="text-muted-foreground text-xs" disabled>
+                {user?.email}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleSignOut} className="gap-2 text-destructive">
+                <LogOut className="w-4 h-4" />
+                Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-        <span className="text-lg font-bold text-foreground tracking-tight">DocScan AI</span>
-      </div>
-      <div className="flex items-center gap-2">
-      <Link to="/history">
-        <Button variant="ghost" size="icon" aria-label="History" title="History">
-          <Clock className="w-4 h-4" />
-        </Button>
-      </Link>
-      <ThemeToggle />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
-            {initials}
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem className="text-muted-foreground text-xs" disabled>
-            {user?.email}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleSignOut} className="gap-2 text-destructive">
-            <LogOut className="w-4 h-4" />
-            Sign out
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
       </div>
     </header>
   );

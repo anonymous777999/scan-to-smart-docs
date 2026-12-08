@@ -54,7 +54,7 @@ const OnboardingTour = () => {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center px-4"
+          className="fixed inset-0 z-50 bg-background/80 backdrop-blur-md flex items-center justify-center px-4"
           onClick={close}
         >
           <motion.div
@@ -62,11 +62,11 @@ const OnboardingTour = () => {
             animate={{ scale: 1, y: 0 }}
             exit={{ scale: 0.9, y: 20 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md rounded-3xl bg-card border border-border shadow-elevated p-8"
+            className="relative w-full max-w-md rounded-3xl bg-card border border-border shadow-2xl p-8"
           >
             <button
               onClick={close}
-              className="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-accent flex items-center justify-center text-muted-foreground"
+              className="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-accent flex items-center justify-center text-muted-foreground transition-colors"
               aria-label="Close tour"
             >
               <X className="w-4 h-4" />
@@ -78,16 +78,16 @@ const OnboardingTour = () => {
               animate={{ opacity: 1, y: 0 }}
               className="text-center"
             >
-              <div className="w-16 h-16 mx-auto mb-5 rounded-2xl bg-gradient-primary flex items-center justify-center shadow-soft">
+              <div className="w-16 h-16 mx-auto mb-6 rounded-2xl bg-gradient-primary flex items-center justify-center shadow-lg shadow-primary/25">
                 <Icon className="w-8 h-8 text-primary-foreground" />
               </div>
               <h2 className="text-2xl font-extrabold text-foreground tracking-tight mb-2">
                 {current.title}
               </h2>
-              <p className="text-muted-foreground text-base">{current.body}</p>
+              <p className="text-muted-foreground text-base leading-relaxed">{current.body}</p>
             </motion.div>
 
-            <div className="flex items-center justify-center gap-2 mt-6">
+            <div className="flex items-center justify-center gap-2 mt-8">
               {steps.map((_, i) => (
                 <div
                   key={i}
@@ -98,7 +98,7 @@ const OnboardingTour = () => {
               ))}
             </div>
 
-            <div className="flex gap-2 mt-6">
+            <div className="flex gap-2 mt-8">
               <Button variant="ghost" onClick={close} className="flex-1">
                 Skip
               </Button>
